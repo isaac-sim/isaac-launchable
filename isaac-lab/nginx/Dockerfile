@@ -12,19 +12,22 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-FROM openresty/openresty:1.21.4.1-0-alpine
+FROM alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
 
-RUN wget 'https://openresty.org/package/admin@openresty.com-5ea678a6.rsa.pub' && \
-    mv 'admin@openresty.com-5ea678a6.rsa.pub' /etc/apk/keys/ && \
-    . /etc/os-release && \
-    export MAJOR_VER=`echo $VERSION_ID | sed 's/\.[0-9]\+$//'` && \
-    echo "https://openresty.org/package/alpine/v$MAJOR_VER/main" \
-    | tee -a /etc/apk/repositories
-
-RUN apk update && apk add --no-cache argon2 nginx-mod-http-lua luajit openresty lua-resty-core openssl
+RUN apk upgrade --no-cache && \
+    apk add --no-cache argon2 nginx nginx-mod-http-lua luajit lua-resty-core openssl && \
+    apk add --no-cache --virtual .cap-tools libcap-utils && \
+    setcap cap_net_bind_service=+ep /usr/sbin/nginx && \
+    apk del .cap-tools
 
 COPY entrypoint.sh entrypoint.sh
-COPY nginx.conf /etc/nginx/nginx.conf
-RUN mkdir -p /etc/nginx/tls
+COPY nginx.conf /etc/nginx/nginx.conf.template
+# Keep ports 80/443 available without running the proxy as root.
+RUN mkdir -p /etc/nginx/tls && \
+    touch /var/log/access.log /var/log/error.log && \
+    chown -R nginx:nginx /etc/nginx && \
+    chown nginx:nginx /var/log/access.log /var/log/error.log
+
+USER nginx
 
 CMD ["sh", "/entrypoint.sh"]

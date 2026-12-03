@@ -12,21 +12,23 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-FROM nvcr.io/nvidia/isaac-lab:3.0.0-beta2-post1
+ARG ISAACLAB_IMAGE=nvcr.io/nvidia/isaac-lab:3.0.0
+FROM ${ISAACLAB_IMAGE}
 
 USER root
 
-RUN apt update && \
-    apt install -y \
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
 	build-essential \
 	cmake \
 	curl \
-	git
+	git \
+	git-lfs
 
-RUN curl -fsSL https://code-server.dev/install.sh | sh -s -- --version=4.96.4
+RUN curl --proto '=https' --proto-redir '=https' -fsSL https://code-server.dev/install.sh | sh -s -- --version=4.138.0
 
-RUN apt update && \
-	apt install -y \
+RUN apt-get update && \
+	apt-get install -y --no-install-recommends \
 	unzip \
 	dnsutils \
 	iproute2 \
@@ -53,9 +55,17 @@ RUN mkdir -p /root/.cache/ov
 RUN mkdir -p /root/.local/share/ov
 
 # Fix permissions for isaaclab user
-RUN chown -R isaaclab:isaaclab /workspace /root/.cache/ov /root/.local/share/ov /isaac-sim/kit/cache
+RUN chown -R isaaclab:isaaclab /workspace /root/.cache/ov /root/.local/share/ov && \
+    if [ -d /isaac-sim/kit/cache ]; then chown -R isaaclab:isaaclab /isaac-sim/kit/cache; fi
+
+RUN user_home="$(getent passwd isaaclab | cut -d: -f6)" && \
+    mkdir -p "${user_home}/.cache" && \
+    chown -R isaaclab:isaaclab "${user_home}/.cache"
 
 USER isaaclab:isaaclab
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+    CMD curl -fsS http://127.0.0.1:8081/healthz || exit 1
 
 ENTRYPOINT ["/bin/bash"]
 

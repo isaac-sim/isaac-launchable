@@ -13,7 +13,7 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-set -eux
+set -eu
  
 WORKSPACE_DIR=${WORKSPACE_DIR:-/workspace}
 
@@ -24,6 +24,7 @@ else
     AUTH_MODE="password"
 fi
 
-code-server --bind-addr=127.0.0.1:8080 \
+# Leave port 8080 available for Isaac Lab's built-in Viser viewer.
+code-server --bind-addr=127.0.0.1:8081 \
     --auth="${AUTH_MODE}" \
     "${WORKSPACE_DIR}"

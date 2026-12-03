@@ -4,24 +4,29 @@
 
 Isaac Launchable offers a simplified approach to trying [Isaac Lab](https://isaac-sim.github.io/IsaacLab/main/index.html) and [Isaac Sim](https://github.com/isaac-sim/IsaacSim) in a web browser.
 
-Through this project, users can interact with Isaac Sim and Isaac Lab purely from a web browser, with one tab running Visual Studio Code for development and command execution, and another tab providing the streamed user interface for Isaac Sim.
+Through this project, users can interact with Isaac Sim and Isaac Lab purely from a web browser, with one tab running Visual Studio Code for development and command execution, and another tab providing the viewer.
 
 Launchables are provided by [NVIDIA Brev](https://developer.nvidia.com/brev), using this repo as a template. Launchables are preconfigured, fully optimized compute and software environments. They allow users to start projects without extensive setup or configuration.
 
-Isaac Lab is built upon Isaac Sim, the NVIDIA simulation framework for robotics. Isaac Sim can both be launched alone, or from the context of Isaac Lab to enable robot learning.
+Isaac Lab 3.0 no longer requires Isaac Sim. You can run Isaac Lab with or without it. Isaac Sim uses Kit, the NVIDIA Omniverse SDK. This project provides two Isaac Lab container options:
+
+- **Kitless (default):** Runs Isaac Lab without Isaac Sim or Kit. Use the Viser viewer to view the simulation in your browser.
+- **Kit:** Includes Isaac Lab and Isaac Sim. Select this option for tasks that require Isaac Sim or to run Isaac Sim directly. Use Kit App Streaming to view the simulation in your browser.
 
 ## What this project contains
 The installation steps for Isaac Lab are automated via Docker, such that it can be used locally, or be deployed on services such as NVIDIA Brev and run with cloud resources.
 
 The project includes:
 - a Visual Studio Code container
-- Isaac Lab 3.0.0-beta2-post1 container
-- Isaac Sim 6.0.1 container
+- Isaac Lab 3.0.0-kitless container (default)
+- optional Isaac Lab 3.0.0 container (includes Isaac Sim 6.2.0)
+- standalone Isaac Sim 6.0.1 container
 - an Omniverse Kit App Streaming client, based on the [web-viewer-sample](https://github.com/NVIDIA-Omniverse/web-viewer-sample) project.
+- Isaac Lab's built-in [Viser visualizer](https://isaac-sim.github.io/IsaacLab/develop/source/concepts/visualization.html) for kitless runs; no separate viewer application is needed.
 
 
 ## Quickstart Guide
-This guide will get you started with a Visual Studio Code instance with Isaac Lab preinstalled, and an in-browser user interface provided by Kit App Streaming.
+Use this guide to start Visual Studio Code with Isaac Lab. The kitless container uses the Viser browser viewer. The Kit container uses Kit App Streaming.
 
 > [!IMPORTANT]
 > This project is intended for learning purposes. It is not intended for production use.
@@ -50,6 +55,8 @@ The top-level README.md file in the dev environment contains a shortened version
 
 ### Running Isaac Sim - Detailed Guide
 
+Requires the Kit container.
+
 1. Run the following command: 
 ```
 /isaac-sim/runheadless.sh
@@ -64,21 +71,38 @@ Note how this is similar to the workstation command for launching Isaac Sim, but
 6. On subsequent relaunches, simply refresh this tab to see the UI.
 
 ### Running Isaac Lab Commands - Detailed Guide
+For the kitless container, run the upstream Cartpole training example:
+
+```bash
+cd /workspace/isaaclab
+uv run isaaclab train --rl_library rsl_rl --task Isaac-Cartpole \
+    physics=newton_mjwarp --viz viser --num_envs 64
+```
+
+Once Viser is ready, open `/viewer/` on the same address as VSCode. Refresh after starting a new simulation. Viser serves the scene over HTTP/WebSocket, so it works through the same Brev Secure Link without extra streaming ports. It provides scene visualization and controls, not the Isaac Sim desktop. Do not pass `--livestream` or `--viz kit` in the kitless container: those require Kit. To train without a viewer, use `--viz none`.
+
+Viser is available at `/viser/` in **both** containers. On supported tasks, the full container can run Viser with `--viz viser`, or show the same simulation in both viewers with `--viz kit,viser --livestream 2`: open `/viewer/` for Kit and `/viser/` for Viser. The container selects installed dependencies; `physics=`, `renderer=`, and `--viz` independently select supported backends at runtime. See Isaac Lab's [visualization guide](https://isaac-sim.github.io/IsaacLab/develop/source/concepts/visualization.html) for backend compatibility.
+
+For the Kit container:
+
+Both GA images include `uv` and a preinstalled Python environment. Use `uv run isaaclab` in either container.
+
 To run an Isaac Lab command, first consider if it requires the UI. If it doesn't, such as during policy training, simply run the command as normal.
 
-If you need to see the Isaac Sim UI, just append these additional arguments to the Isaac Lab command: `--livestream 2`.
+If you need to see the Isaac Sim UI, append `--livestream 2 --viz kit` to the Isaac Lab command.
 
 Let's try out the Ant walking task as a demo. We chose this task because it trains quickly.
 
 1. Run this command to begin headless training without a viewport: 
 ```
-./isaaclab.sh train --rl_library skrl --task Isaac-Ant-v0 --headless
+cd /workspace/isaaclab
+uv run isaaclab train --rl_library skrl --task Isaac-Ant --viz none
 ``` 
 This is essentially the same command you would run for a workstation install of Isaac Lab.
 
 2. Once the training script is complete, test the policy behavior by running: 
 ```
-./isaaclab.sh play --rl_library skrl --task Isaac-Ant-v0 --livestream 2
+uv run isaaclab play --rl_library skrl --task Isaac-Ant --livestream 2 --viz kit
 ``` 
 This will launch Isaac Sim. Note how we added the `--livestream 2` argument since we'll want to view the behavior using the Isaac Sim viewport.
 
@@ -93,7 +117,7 @@ This will launch Isaac Sim. Note how we added the `--livestream 2` argument sinc
 6. To stop the process, press **CTRL+C** in the terminal.
 
 > [!IMPORTANT]
-> This setup is only intended to be used with one viewer instance. Please only keep one viewer tab open at a time for best results.
+> Keep only one Kit viewer tab connected at a time. You can open the Viser viewer alongside it.
 
 
 ### Demos
@@ -122,8 +146,14 @@ These instructions describe how to create a customized Launchable, similar to th
 # export VSCODE_PASSWORD=your_password
 git clone https://github.com/isaac-sim/isaac-launchable
 cd isaac-launchable/isaac-lab
-docker compose up -d
+# Set ISAACLAB_VARIANT from the Launchable's user selection: kit or kitless.
+# Kitless is the default.
+./setup.sh "${ISAACLAB_VARIANT:-kitless}"
 ```
+The selector uses `nvcr.io/nvidia/isaac-lab:3.0.0` for `kit` and `nvcr.io/nvidia/isaac-lab:3.0.0-kitless` for `kitless`. Both reuse the same VSCode Dockerfile and proxy. Running the setup again rebuilds the selected variant and removes the unused Kit viewer when switching to kitless. Stop any running training before switching containers, and copy out work you want to keep: the container's writable workspace is replaced.
+
+If you select Kit, the setup script prepares the Isaac Sim shader cache. It then runs the Isaac Lab `create_empty.py` example with streaming enabled. Wait for both steps to finish. The first run can take several minutes. The kitless setup does not run these steps.
+
 7. Optional step: You can add a password to the VSCode Container if you like. For our default Launchable, we use the Secure Links feature, which leverages your NVIDIA account for login (see step 10)
 
 The VSCode container looks for a password to be set via the $VSCODE_PASSWORD environment variable. Add the following environment variable to the setup script. Replace `your_password` with your desired password, or generate it securely.
@@ -135,7 +165,7 @@ export VSCODE_PASSWORD=your_password
 9. Under "Do you want a Jupyter Notebook experience" select "No, I don't want Jupyter".
 10. Select the Secure Link tab, and add a secure link named "isaac" at port 80. 
 11. Select the TCP/UDP ports tab.
-12. Add rules to open the following ports for streaming:
+12. For Kit streaming, add rules to open the following ports (kitless Viser only needs the Secure Link):
 ```
 1024
 47998
@@ -159,24 +189,27 @@ Congratulations! You now have a custom launchable.
 
 This project can also be used to run a containerized version of Isaac Sim and Isaac Lab.
 
-To use this project locally, you'll need a workstation that meets [Isaac Sim](https://docs.isaacsim.omniverse.nvidia.com/latest/installation/requirements.html)'s requirements.
+For the Kit container, use a workstation that meets [Isaac Sim](https://docs.isaacsim.omniverse.nvidia.com/latest/installation/requirements.html)'s requirements.
 
 1. Install the NVIDIA Container Toolkit: `sudo apt install nvidia-container-toolkit`
-2. Inside [this docker-compose file](https://github.com/isaac-sim/isaac-launchable/blob/main/isaac-lab/docker-compose.yml), change the `ENV=brev` line to `ENV=localhost`.
-3. Inside the folder `isaac-lab`, run `docker compose up -d`.
+2. Inside the folder `isaac-lab`, select a container:
+   - Kitless (default): `./setup.sh`
+   - Kit: `VIEWER_ENV=localhost FORCE_WSS=false ./setup.sh kit`
+3. Wait for the build to finish. The setup uses Compose's base and build overrides, plus `docker-compose.kitless.yml` when selected. It leaves the Kit container as the default for existing `docker compose up -d` users.
 4. Access the VSCode instance at `localhost` in a browser.
+5. Run a simulation using the instructions above, then open `http://localhost/viewer/`.
 
 ## Troubleshooting
 If you run into issues or can't make the web viewer connect, the first thing to check is that all containers are running.
 If using Brev, view your GPU Instance page and find the command to open a terminal on your instance.
 Once you have a terminal to the instance running the containers, run `docker ps` and note if the following containers are running:
-- isaac-lab-nginx
-- isaac-lab-vscode
-- isaac-lab-viewer
+- isaac-lab-nginx-1
+- vscode
+- web-viewer (Kit only; kitless Viser runs inside the simulation process)
 
 To restart the containers:
 1. From the terminal connected to your Brev instance, run `docker compose down`
-2. Now run `docker compose up -d`
+2. Now run `./setup.sh kit` or `./setup.sh kitless` with the same selection used at deployment.
 3. Confirm containers mentioned above are all running using `docker ps`
 
 

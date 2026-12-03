@@ -24,9 +24,6 @@ services:
       network: host
 
   nginx:
-    # Here we set the port we want to use to access our content during development.
     build:
       context: ./nginx
       network: host
-    ports:
-      - $DEV_NGINX_PORT:80

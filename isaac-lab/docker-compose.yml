@@ -22,6 +22,7 @@ services:
 
   # This is the landing container. Expects $VSCODE_PASSWORD to be set.
   vscode:
+    image: isaac-lab-vscode:kit
     container_name: vscode
     network_mode: "host"
     runtime: nvidia
@@ -55,4 +56,5 @@ services:
       network: host
     network_mode: "host"
     environment:
-      - ENV=brev
+      - ENV=${VIEWER_ENV:-brev}
+      - FORCE_WSS=${FORCE_WSS:-true}

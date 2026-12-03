@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+services:
+  vscode:
+    image: isaac-lab-vscode:kitless
+    build:
+      args:
+        ISAACLAB_IMAGE: nvcr.io/nvidia/isaac-lab:3.0.0-kitless
+
+  nginx:
+    environment:
+      VIEWER_UPSTREAM: http://localhost:8080/
+
+  # Viser serves its own browser client from the simulation process.
+  web-viewer:
+    profiles: [kit]

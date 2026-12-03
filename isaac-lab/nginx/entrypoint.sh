@@ -14,6 +14,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 #
+set -eu
+
+sed "s|__VIEWER_UPSTREAM__|${VIEWER_UPSTREAM:-http://localhost:5173/viewer/}|g" \
+    /etc/nginx/nginx.conf.template > /etc/nginx/nginx.conf
+
 openssl \
     req -x509 -newkey rsa:4096 \
     -keyout /etc/nginx/tls/key.pem \
